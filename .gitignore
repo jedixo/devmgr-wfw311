@@ -1,0 +1,11 @@
+obj/
+*.obj
+*.lnk
+*.map
+*.res
+*.ico
+dmcpl.ico
+classes.bmp
+/DEVMGR.386
+/devmgr.cpl
+/PCIIDS.DAT
