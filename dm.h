@@ -37,4 +37,19 @@ DWORD total_ram_kb(void);
 int drive_line(int drive, LPSTR out);   /* Performance: how a drive is served; 0: no such drive */
 void irq_users(int irq, LPSTR out, int n);
 extern const char *classnames[NCLASS];
+DWORD usb_sig(void);                /* changes when a USB device comes or goes */
+
+/* dmset.c: settings of a device */
+enum { SK_VALUE, SK_DRIVER, SK_MODE };
+typedef struct {
+    char label[44], file[40], sec[40], key[24], cur[24], val[24], choices[420];
+    BYTE kind;
+} SETTING;
+#define MAXSET 8
+extern SETTING FAR *sets;
+extern int nsets;
+extern BOOL set_changed;
+void set_list(NODE FAR *n);
+BOOL set_apply(void);
+void set_free(void);
 #endif

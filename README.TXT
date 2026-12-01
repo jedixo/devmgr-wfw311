@@ -17,5 +17,13 @@ Performance); DEVMGR.386 (device=devmgr.386) gives it what only ring 0 has.
 
 "Save report" writes WINDOWS\DEVICES.TXT. SYSTEM.INI [DeviceManager] Debug=1 adds the
 addresses and load order of all VxDs to it.
-Not done: changing a driver's settings itself (it starts Windows Setup, Network Setup or
-Control Panel), refreshing by itself when a USB device comes or goes.
+
+Settings (dmset.c): the Settings page of a device's properties changes SYSTEM.INI and
+PROTOCOL.INI: network adapter IRQ, I/O port and memory (choices from NETWORK.INF), the
+VBESVGA screen size and colors, COM port IRQ and FIFO, and drivers on or off (network, USB,
+sound, floppy). A driver is turned off by putting ";dm " in front of its SYSTEM.INI line. The
+first change of a session saves SYSTEM.DM and PROTOCOL.DM in the Windows directory. Changes
+need a restart of Windows; the panel offers one. If Windows no longer starts, copy SYSTEM.DM
+over SYSTEM.INI (and PROTOCOL.DM over PROTOCOL.INI) at the MS-DOS prompt.
+
+The list refreshes by itself when a USB device comes or goes.

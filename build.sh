@@ -31,12 +31,14 @@ if [ -f dmcpl.c ]; then
   [ -f dmicons.py ] && python dmicons.py
   wcc -q -3 -bt=windows -ml -zu -zW -s -ox -wx -we dmcpl.c
   wcc -q -3 -bt=windows -ml -zu -zW -s -ox -wx -we dmhw.c
+  wcc -q -3 -bt=windows -ml -zu -zW -s -ox -wx -we dmset.c
   wrc -q -bt=windows -r dmcpl.rc -fo=dmcpl.res
   cat > dmcpl.lnk <<LNK
 system windows_dll
 name devmgr.cpl
 file dmcpl.obj
 file dmhw.obj
+file dmset.obj
 option quiet, modname=DEVMGR, description 'System (Device Manager)'
 option resource=dmcpl.res
 segment type code preload fixed

@@ -39,6 +39,11 @@
 #define IDC_LFILES   253
 #define IDC_LRES     254
 #define IDC_LCONF    255
+#define IDC_SLIST    264
+#define IDC_SVAL     265
+#define IDC_LSET     266
+#define IDC_LVAL     267
+#define IDC_SNOTE    268
 #define IDC_IRQ      260
 #define IDC_DMA      261
 #define IDC_IO       262

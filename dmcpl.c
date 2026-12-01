@@ -15,6 +15,7 @@ static HBITMAP hbm;
 static HWND hmain, hpane;
 static int curtab;
 static BOOL done;
+static DWORD usbsig;
 
 /* ---- the tabs (Windows 3.1 has no such control): class DMTabs, titles separated by tabs in
    the window text; the parent gets WM_COMMAND (id, new tab in the high word) ---- */
@@ -317,6 +318,7 @@ static void lines(HWND lb, LPSTR s)
 static int propnode;
 static const int page1[] = { IDC_L1, IDC_TYPE, IDC_L2, IDC_MFR, IDC_L3, IDC_LOC, IDC_GROUP, IDC_STATUS, 0 };
 static const int page2[] = { IDC_LFILES, IDC_FILES, IDC_CHANGE, 0 };
+static const int page4[] = { IDC_LSET, IDC_SLIST, IDC_LVAL, IDC_SVAL, IDC_SNOTE, 0 };
 static const int page3[] = { IDC_LRES, IDC_RES, IDC_LCONF, IDC_CONF, 0 };
 
 static void showctl(HWND d, const int *p, int on) { for (; *p; p++) ShowWindow(GetDlgItem(d, *p), on ? SW_SHOW : SW_HIDE); }
@@ -330,6 +332,37 @@ static const char *changecmd(int cls)
     case C_PORTS: return "CONTROL.EXE PORTS";
     }
     return NULL;
+}
+
+static void setline(HWND d, int i, int replace)
+{
+    static char t[90];
+    HWND lb = GetDlgItem(d, IDC_SLIST);
+    wsprintf(t, "%s\t%s", (LPSTR)sets[i].label, (LPSTR)sets[i].val);
+    if (replace) { SendMessage(lb, WM_SETREDRAW, FALSE, 0); SendMessage(lb, LB_DELETESTRING, i, 0); }
+    SendMessage(lb, LB_INSERTSTRING, i, (LPARAM)(LPSTR)t);
+    if (replace) { SendMessage(lb, LB_SETCURSEL, i, 0); SendMessage(lb, WM_SETREDRAW, TRUE, 0); InvalidateRect(lb, NULL, TRUE); }
+}
+
+static void setvalues(HWND d)           /* the choices of the selected setting */
+{
+    int i = (int)SendDlgItemMessage(d, IDC_SLIST, LB_GETCURSEL, 0, 0), k = 0, sel = -1;
+    static char t[44];
+    LPSTR p;
+    HWND c = GetDlgItem(d, IDC_SVAL);
+    SendMessage(c, CB_RESETCONTENT, 0, 0);
+    if (i < 0 || i >= nsets) { EnableWindow(c, FALSE); return; }
+    EnableWindow(c, TRUE);
+    for (p = sets[i].choices; *p; k++) {
+        int n = 0;
+        while (*p && *p != '|') { if (n < 42) t[n++] = *p; p++; }
+        t[n] = 0;
+        if (*p) p++;
+        SendMessage(c, CB_ADDSTRING, 0, (LPARAM)(LPSTR)t);
+        if (!lstrcmpi(t, sets[i].val)) sel = k;
+    }
+    if (sel < 0) { SendMessage(c, CB_ADDSTRING, 0, (LPARAM)(LPSTR)sets[i].val); sel = k; }
+    SendMessage(c, CB_SETCURSEL, sel, 0);
 }
 
 BOOL FAR PASCAL __export PropProc(HWND d, UINT msg, WPARAM wp, LPARAM lp)
@@ -355,6 +388,16 @@ BOOL FAR PASCAL __export PropProc(HWND d, UINT msg, WPARAM wp, LPARAM lp)
         else SendDlgItemMessage(d, IDC_RES, LB_ADDSTRING, 0, (LPARAM)(LPSTR)"This device uses no resources");
         SetDlgItemText(d, IDC_CONF, n->prob == P_CONFLICT ? T(n->note) : n->prob == P_IRQREFUSED ? (LPSTR)"The IRQ is taken by another device or driver." : (LPSTR)"No conflicts.");
         if (!changecmd(n->cls) || n->bus) EnableWindow(GetDlgItem(d, IDC_CHANGE), FALSE);
+        {
+            static int stabs[] = { 130 };
+            int i;
+            SendDlgItemMessage(d, IDC_SLIST, LB_SETTABSTOPS, 1, (LPARAM)(int FAR *)stabs);
+            set_list(n);
+            for (i = 0; i < nsets; i++) setline(d, i, 0);
+            if (!nsets) SendDlgItemMessage(d, IDC_SLIST, LB_ADDSTRING, 0, (LPARAM)(LPSTR)"This device has no settings here");
+            else SendDlgItemMessage(d, IDC_SLIST, LB_SETCURSEL, 0, 0);
+            setvalues(d);
+        }
         c = GetDlgItem(d, IDC_TABS);
         SetWindowPos(c, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
         ShowWindow(GetDlgItem(d, IDC_LOGO), SW_HIDE);
@@ -375,6 +418,17 @@ BOOL FAR PASCAL __export PropProc(HWND d, UINT msg, WPARAM wp, LPARAM lp)
             showctl(d, page1, p == 0);
             showctl(d, page2, p == 1);
             showctl(d, page3, p == 2);
+            showctl(d, page4, p == 3);
+            return TRUE;
+        }
+        if (wp == IDC_SLIST && HIWORD(lp) == LBN_SELCHANGE) { setvalues(d); return TRUE; }
+        if (wp == IDC_SVAL && HIWORD(lp) == CBN_SELCHANGE) {
+            int i = (int)SendDlgItemMessage(d, IDC_SLIST, LB_GETCURSEL, 0, 0), k = (int)SendDlgItemMessage(d, IDC_SVAL, CB_GETCURSEL, 0, 0);
+            if (i >= 0 && i < nsets && k >= 0) {
+                SendDlgItemMessage(d, IDC_SVAL, CB_GETLBTEXT, k, (LPARAM)(LPSTR)t);
+                if (lstrlen(t) < sizeof sets[0].val) lstrcpy(sets[i].val, t);
+                setline(d, i, 1);
+            }
             return TRUE;
         }
         if (wp == IDC_CHANGE) {
@@ -382,7 +436,8 @@ BOOL FAR PASCAL __export PropProc(HWND d, UINT msg, WPARAM wp, LPARAM lp)
             if (c) WinExec(c, SW_SHOWNORMAL);
             return TRUE;
         }
-        if (wp == IDOK || wp == IDCANCEL) { EndDialog(d, 0); return TRUE; }
+        if (wp == IDOK) { set_apply(); EndDialog(d, 1); return TRUE; }
+        if (wp == IDCANCEL) { EndDialog(d, 0); return TRUE; }
         break;
     }
     return FALSE;
@@ -736,7 +791,16 @@ static BOOL pagekey(MSG *m)
 BOOL FAR PASCAL __export MainProc(HWND d, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
+    case WM_TIMER:
+        if (hpane && curtab == 1 && GetActiveWindow() == hmain && usb_sig() != usbsig) {
+            hw_collect();
+            usbsig = usb_sig();
+            build();
+        }
+        return TRUE;
     case WM_INITDIALOG:
+        usbsig = usb_sig();
+        SetTimer(d, 1, 2000, NULL);
         hmain = d;
         hpane = NULL;
         ShowWindow(GetDlgItem(d, IDC_PANE), SW_HIDE);
@@ -787,6 +851,7 @@ static void run(HWND parent)
                 TranslateMessage(&m);
                 DispatchMessage(&m);
             }
+            KillTimer(hmain, 1);
             EnableWindow(parent, TRUE);
             DestroyWindow(hmain);
             SetActiveWindow(parent);
@@ -794,7 +859,13 @@ static void run(HWND parent)
         hpane = NULL;
     }
     hw_free();
+    set_free();
     DeleteObject(hbm);
+    if (set_changed) {
+        set_changed = FALSE;
+        if (MessageBox(parent, "The new settings take effect when Windows is restarted.\n\nRestart Windows now?", "System Settings Change", MB_YESNO | MB_ICONQUESTION) == IDYES)
+            ExitWindows(EW_RESTARTWINDOWS, 0);
+    }
 }
 
 LONG FAR PASCAL __loadds __export CPlApplet(HWND hcpl, UINT msg, LPARAM l1, LPARAM l2)

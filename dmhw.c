@@ -505,6 +505,16 @@ static struct usbrec FAR *usb_nodes(int *n)
     return (struct usbrec FAR *)((LPSTR)r + 64);
 }
 
+DWORD usb_sig(void)
+{
+    int n, i;
+    struct usbrec FAR *u = usb_nodes(&n);
+    DWORD s = n;
+    for (i = 0; i < n; i++, u++) s = (s << 5 | s >> 27) ^ ((DWORD)u->id << 16 | (u->type << 8) | u->driver) ^ ((DWORD)u->vid << 8);
+    if (husb) { GlobalUnlock(husb); GlobalFree(husb); husb = 0; }
+    return s;
+}
+
 static void usb_tree(void)
 {
     int n;
